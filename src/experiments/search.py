@@ -121,9 +121,12 @@ class ValidationGrid(BaseModel):
 
     @classmethod
     def preset(
-        cls, profile: Literal["airfoil_first", "airfoil_all", "deep", "features", "benchmark_survey", "parameter_budget"],
+        cls, profile: Literal["airfoil_first", "airfoil_all", "deep", "features", "benchmark_survey", "parameter_budget", "architecture_benchmark"],
         *, datasets: tuple[str, ...] | None = None,
     ) -> Self:
+        if profile == "architecture_benchmark":
+            from src.experiments.architecture_benchmark import ArchitectureBenchmark
+            return ArchitectureBenchmark.build(datasets)
         if profile == "parameter_budget":
             selected = ("airfoil", "power_plant") if datasets is None else datasets
             if not set(selected) <= {"airfoil", "power_plant"}:

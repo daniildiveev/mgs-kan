@@ -109,6 +109,10 @@ class MlflowTracker:
         query = ("attributes.status = 'FINISHED' AND tags.`mgs_kan.evaluation` = 'validation' "
                  f"AND params.dataset_sha256 = '{data.source_sha256}' AND params.fold = '{data.fold}' "
                  f"AND params.n_features = '{data.n_features}'")
+        if len(series.models) == 1:
+            # Narrow large benchmark searches before retrieving histories from the server.
+            count = next(iter(expected.values())).params["trainable_parameters"]
+            query += f" AND params.model = '{series.models[0]}' AND params.trainable_parameters = '{count}'"
         completed = {}
         for run in self._search_runs(query):
             params = run.data.params

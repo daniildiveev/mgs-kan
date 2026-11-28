@@ -4,16 +4,18 @@ from torch import nn
 
 from src.config import ModelSettings
 from src.models.hypergraph import HypergraphMGS_KAN
-from src.models.kan import MGS_KAN
+from src.models.kan import AdditiveMGS_KAN, MGS_KAN
 from src.models.mlp import DeepMLP, MLP
 from src.models.resnet import TabularResNet
 from src.models.sequence import WindowGRU, WindowMLP
 
 
-ModelName = Literal["mlp", "mgs_kan", "deep_mlp", "resnet", "hypergraph_mgs_kan", "gru_window6", "mlp_window6"]
+ModelName = Literal["additive_mgs_kan", "mlp", "mgs_kan", "deep_mlp", "resnet", "hypergraph_mgs_kan", "gru_window6", "mlp_window6"]
 
 
 def make_model(name: str, settings: ModelSettings | None = None) -> nn.Module:
+    if name == "additive_mgs_kan":
+        return AdditiveMGS_KAN(settings)
     if name == "mlp":
         return MLP(settings)
     if name == "mgs_kan":

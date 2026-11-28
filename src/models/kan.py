@@ -5,8 +5,8 @@ from src.config import ModelSettings
 from src.models.initialization import initialize_weights
 
 
-class MGS_KAN(nn.Module):
-    model_name = "mgs_kan"
+class AdditiveMGS_KAN(nn.Module):
+    model_name = "additive_mgs_kan"
 
     def __init__(self, settings: ModelSettings | None = None):
         super().__init__()
@@ -17,15 +17,30 @@ class MGS_KAN(nn.Module):
             self._init_parameters(settings)
 
     def _init_parameters(self, settings: ModelSettings) -> None:
-        self.register_buffer("pairs", torch.triu_indices(settings.features, settings.features, offset=1).T)
         singles = (settings.features, settings.single_kernels)
-        pairs = (len(self.pairs), settings.pair_kernels)
         self.affine = nn.Linear(settings.features, 1)
         self.single_center = nn.Parameter(
             torch.linspace(*settings.single_center_range, settings.single_kernels).repeat(settings.features, 1)
         )
         self.single_amplitude = nn.Parameter(settings.single_amplitude_sd * torch.randn(singles))
         self.single_log_scale = nn.Parameter(torch.zeros(singles))
+
+    def single_values(self, x):
+        delta = (x.unsqueeze(-1) - self.single_center) * self.single_log_scale.exp()
+        singles = torch.exp(-0.5 * delta.square()) * self.single_amplitude
+        return singles.sum(dim=-1)
+
+    def forward(self, x):
+        return self.affine(x).squeeze(-1) + self.single_values(x).sum(dim=-1)
+
+
+class MGS_KAN(AdditiveMGS_KAN):
+    model_name = "mgs_kan"
+
+    def _init_parameters(self, settings: ModelSettings) -> None:
+        super()._init_parameters(settings)
+        self.register_buffer("pairs", torch.triu_indices(settings.features, settings.features, offset=1).T)
+        pairs = (len(self.pairs), settings.pair_kernels)
         self.pair_center = nn.Parameter(settings.pair_center_sd * torch.randn(*pairs, 2))
         self.pair_amplitude = nn.Parameter(settings.pair_amplitude_sd * torch.randn(pairs))
         self.pair_precision_raw = nn.Parameter(settings.pair_factor_sd * torch.randn(*pairs, 3))
@@ -50,10 +65,8 @@ class MGS_KAN(nn.Module):
 
     def contributions(self, x):
         """Return the affine term, one term per feature, and one term per pair."""
-        delta = (x.unsqueeze(-1) - self.single_center) * self.single_log_scale.exp()
-        singles = torch.exp(-0.5 * delta.square()) * self.single_amplitude
         pairs = self.pair_values(x[:, self.pairs[:, 0]], x[:, self.pairs[:, 1]])
-        return self.affine(x).squeeze(-1), singles.sum(dim=-1), pairs
+        return self.affine(x).squeeze(-1), self.single_values(x), pairs
 
     def forward(self, x):
         affine, singles, pairs = self.contributions(x)
