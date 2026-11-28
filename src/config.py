@@ -12,7 +12,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from src.paths import project_path
 
 
-GAS_TURBINE_WINDOW_SIZE = 6
+WINDOW_SIZE = 6
+GAS_TURBINE_WINDOW_SIZE = WINDOW_SIZE
 
 
 class LogSettings(BaseSettings):

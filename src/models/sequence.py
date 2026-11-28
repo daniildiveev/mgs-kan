@@ -2,7 +2,7 @@
 
 from torch import Tensor, nn
 
-from src.config import GAS_TURBINE_WINDOW_SIZE, ModelSettings
+from src.config import WINDOW_SIZE, ModelSettings
 from src.models.initialization import initialize_weights
 from src.models.mlp import MLP
 
@@ -13,7 +13,7 @@ class WindowRegressor(nn.Module):
         self.model_settings = settings or ModelSettings()
 
     def check_window(self, x: Tensor) -> None:
-        shape = (GAS_TURBINE_WINDOW_SIZE, self.model_settings.features)
+        shape = (WINDOW_SIZE, self.model_settings.features)
         if x.ndim != 3 or x.shape[1:] != shape:
             raise ValueError(f"Expected a batch of windows with shape {shape}")
 
@@ -39,7 +39,7 @@ class WindowMLP(WindowRegressor):
 
     def __init__(self, settings: ModelSettings | None = None):
         super().__init__(settings)
-        inputs = self.model_settings.features * GAS_TURBINE_WINDOW_SIZE
+        inputs = self.model_settings.features * WINDOW_SIZE
         self.mlp = MLP(self.model_settings.model_copy(update={"features": inputs}))
 
     def forward(self, x: Tensor) -> Tensor:

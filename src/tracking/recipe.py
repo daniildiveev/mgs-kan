@@ -32,6 +32,8 @@ def _active_model_params(model: str, settings: ModelSettings) -> dict:
         fields = {"mlp_width"}
     elif model == "gru_window6":
         fields = {"deep_width"}
+    elif model == "additive_mgs_kan":
+        fields = {name for name in ModelSettings.model_fields if name.startswith("single_")}
     elif model in ("mgs_kan", "hypergraph_mgs_kan"):
         fields = {name for name in ModelSettings.model_fields if name.startswith(("single_", "pair_"))}
     else:

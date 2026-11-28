@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.base import Table, TabularDataset
+from src.data.windows import ObservationWindows
 
 
 class AppliancesDataset(TabularDataset):
@@ -37,3 +38,12 @@ class AppliancesDataset(TabularDataset):
         ordered = np.argsort(dates)
         train, val, test = np.split(ordered, [len(dates) * 70 // 100, len(dates) * 85 // 100])
         return {"train": train, "val": val, "test": test}
+
+
+class AppliancesWindows(ObservationWindows, AppliancesDataset):
+    input_protocol = "ten-minute-window6-stride1-endpoint"
+
+    @staticmethod
+    def window_segments(dates: np.ndarray) -> np.ndarray:
+        gaps = np.diff(dates) != np.timedelta64(10, "m")
+        return np.cumsum(np.r_[False, gaps])

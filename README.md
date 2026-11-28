@@ -293,6 +293,11 @@ It restores the single-observation MLP and hypergraph checkpoints from MLflow,
 trains up to twelve window models, and exports test RMSE and seed-paired differences
 on identical 2014–2015 endpoints.
 
+The [architecture benchmark](notebooks/baselines/architecture_benchmark.ipynb) compares six pointwise
+architectures on all nine tasks and two window models on three temporal tasks. It previews feasible
+4k/16k/64k configurations (±5%), available-fold counts and MLflow reuse before training. The notebook
+exports paired RMSE differences, test R², fold means and a summary by task and parameter budget.
+
 For architecture selection, open [the validation notebook](notebooks/baselines/select_models.ipynb).
 Its Pydantic grid definitions live in [search.py](src/experiments/search.py).
 These profiles use fold 0, three paired initialization/shuffle seeds, Adam,
