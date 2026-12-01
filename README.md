@@ -298,6 +298,11 @@ architectures on all nine tasks and two window models on three temporal tasks. I
 4k/16k/64k configurations (±5%), available-fold counts and MLflow reuse before training. The notebook
 exports paired RMSE differences, test R², fold means and a summary by task and parameter budget.
 
+The [Appliances temporal backtest](notebooks/baselines/appliances_temporal_backtest.ipynb)
+compares the same 4k pairwise MGS-KAN, MLP and ResNet on three earlier rolling time splits.
+It reports paired test RMSE differences in Wh and seed wins for each period, with the original
+85–100% test shown separately.
+
 For architecture selection, open [the validation notebook](notebooks/baselines/select_models.ipynb).
 Its Pydantic grid definitions live in [search.py](src/experiments/search.py).
 These profiles use fold 0, three paired initialization/shuffle seeds, Adam,

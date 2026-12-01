@@ -9,6 +9,13 @@ from torch.utils.data import TensorDataset
 from src.config import WINDOW_SIZE
 
 
+def window_end_indices(segments: np.ndarray) -> np.ndarray:
+    """Endpoints of complete windows within contiguous segment IDs."""
+    ends = np.arange(WINDOW_SIZE - 1, len(segments))
+    starts = ends - (WINDOW_SIZE - 1)
+    return ends[segments[starts] == segments[ends]]
+
+
 class ObservationWindows:
     @staticmethod
     def window_segments(groups: np.ndarray) -> np.ndarray:
@@ -22,14 +29,11 @@ class ObservationWindows:
         for name, indices in cls.split_indices(groups, fold).items():
             features, targets = getattr(data, name).tensors
             segments = cls.window_segments(groups[indices])
-            length = WINDOW_SIZE
-            starts = np.arange(max(0, len(segments) - length + 1))
-            ends = starts + length - 1
-            continuous = segments[starts] == segments[ends]
-            if not continuous.any():
+            ends = window_end_indices(segments)
+            if not len(ends):
                 raise ValueError(f"No complete continuous windows in {name}")
-            windows = features.unfold(0, length, 1).transpose(1, 2)
-            partitions[name] = TensorDataset(windows[starts[continuous]], targets[ends[continuous]])
+            windows = features.unfold(0, WINDOW_SIZE, 1).transpose(1, 2)
+            partitions[name] = TensorDataset(windows[ends - (WINDOW_SIZE - 1)], targets[ends])
         return replace(data, **partitions)
 
     def test_endpoints(self) -> TensorDataset:
