@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.base import Table, TabularDataset
-from src.data.windows import ObservationWindows
+from src.data.windows import ObservationWindows, window_end_indices
 
 
 class AppliancesDataset(TabularDataset):
@@ -47,3 +47,31 @@ class AppliancesWindows(ObservationWindows, AppliancesDataset):
     def window_segments(dates: np.ndarray) -> np.ndarray:
         gaps = np.diff(dates) != np.timedelta64(10, "m")
         return np.cumsum(np.r_[False, gaps])
+
+
+class AppliancesBacktestDataset(AppliancesDataset):
+    """Fixed 45/10/10 percent train/validation/test blocks, rolled forward three times."""
+
+    available_folds = (0, 1, 2)
+    input_protocol = "appliances-rolling45-val10-test10-endpoints6-v1"
+
+    @classmethod
+    def period_indices(cls, dates: np.ndarray, fold: int) -> dict[str, np.ndarray]:
+        if fold not in cls.available_folds:
+            raise ValueError(f"Expected backtest fold in {cls.available_folds}")
+        ordered = np.argsort(dates)
+        start = 10 * fold
+        cuts = [len(dates) * (start + pct) // 100 for pct in (0, 45, 55, 65)]
+        return {
+            "train": ordered[cuts[0]:cuts[1]],
+            "val": ordered[cuts[1]:cuts[2]],
+            "test": ordered[cuts[2]:cuts[3]],
+        }
+
+    @classmethod
+    def split_indices(cls, dates: np.ndarray, fold: int) -> dict[str, np.ndarray]:
+        periods = cls.period_indices(dates, fold)
+        test = periods["test"]
+        # Match the historical benchmark's scoring rows; inputs remain pointwise.
+        segments = AppliancesWindows.window_segments(dates[test])
+        return {**periods, "test": test[window_end_indices(segments)]}

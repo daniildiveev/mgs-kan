@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from src.data.airfoil import AirfoilDataset
-from src.data.appliances import AppliancesDataset, AppliancesWindows
+from src.data.appliances import AppliancesBacktestDataset, AppliancesDataset, AppliancesWindows
 from src.data.base import TabularDataset
 from src.data.concrete import ConcreteDataset
 from src.data.csv_dataset import CsvDataset, CsvSpec
@@ -24,6 +24,7 @@ _DATASETS: dict[str, type[TabularDataset]] = {
     "gas_turbine_co_window6": GasTurbineCOWindows,
     "gas_turbine_nox_window6": GasTurbineNOxWindows,
     "superconductivity": SuperconductivityDataset,
+    "appliances_backtest": AppliancesBacktestDataset,
     "appliances_window6": AppliancesWindows,
     "appliances": AppliancesDataset,
     "concrete": ConcreteDataset,
