@@ -11,6 +11,11 @@ dependencies = ["numpy", "pandas", "scipy", "torch", "pydantic>=2,<3", "pydantic
 
 [project.optional-dependencies]
 test = ["pytest"]
+classification = [
+    "fastkan @ git+https://github.com/ZiyaoLi/fast-kan.git@17b65401c252334fffb5e63c9852dd8316d29e69",
+    "scikit-learn>=1.2",
+    "matplotlib",
+]
 tracking = ["mlflow-skinny>=2.17,<4"]
 
 [tool.setuptools.packages.find]
