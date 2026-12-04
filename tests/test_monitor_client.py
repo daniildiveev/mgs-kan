@@ -153,6 +153,9 @@ def test_stalled_transport_cannot_hold_up_training_or_shutdown(monkeypatch):
     finally:
         release.set()
         thread.join(2)
+        # Drain the background sender before pytest restores its transport.
+        session._thread.join(2)
+        assert not session._thread.is_alive()
 
 
 def test_hypergraph_grid_reports_milestones_supported_by_existing_monitor():
