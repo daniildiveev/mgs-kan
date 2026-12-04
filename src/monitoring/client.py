@@ -52,20 +52,14 @@ class MonitorSession:
                 self._progress["completed"] = completed
             self._progress.update(trial=trial, run_id=run_id)
 
-    def record_result(self, completed: int, result: "TrialResult") -> None:
+    def record_result(self, completed: int, result: "TrialResult | None" = None) -> None:
         """Capture only newly trained results. Keep notices until the terminal snapshot."""
         with self._lock:
             self._progress.update(completed=completed, trial=None, run_id=None)
             if self.identity["grid_id"] is None or self.settings.endpoint is None:
                 return
-            score = result.best_val_rmse
-            # Deployed monitors accept first-result details for the original four models.
-            supports_detail = result.trial.model in ("mlp", "mgs_kan", "deep_mlp", "resnet")
-            if supports_detail and "first_result" not in self._progress and score is not None and 0 <= score < math.inf:
-                self._progress["first_result"] = FirstResult(
-                    model=result.trial.model, fold=result.trial.fold, run_id=result.run_id, val_rmse=score,
-                )
-                self._wake.set()
+            if result is not None:
+                self._record_first_result(result)
             total = self.identity["total"]
             step = completed * 10 // total
             previous_step = (completed - 1) * 10 // total
@@ -80,6 +74,18 @@ class MonitorSession:
                 elapsed_seconds=int(monotonic() - self._started_at),
             )
             self._progress["milestones"] = (*milestones, point)
+            self._wake.set()
+
+    def _record_first_result(self, result: "TrialResult") -> None:
+        # The deployed endpoint accepts first-result details only for regression.
+        if "first_result" in self._progress or result.trial.model not in ("mlp", "mgs_kan", "deep_mlp", "resnet"):
+            return
+        score = result.best_val_rmse
+        if score is not None and 0 <= score < math.inf:
+            self._progress["first_result"] = FirstResult(
+                model=result.trial.model, fold=result.trial.fold, run_id=result.run_id, val_rmse=score,
+            )
+            self._wake.set()
 
     def _snapshot(self, kind: Kind, reason: Reason | None = None) -> MonitorEvent:
         disk = None

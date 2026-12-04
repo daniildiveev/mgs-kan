@@ -1,10 +1,7 @@
 """One fixed MAGIC split with original, one-based row identifiers."""
 
 from dataclasses import dataclass
-from hashlib import sha256
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from urllib.request import urlretrieve
 from zipfile import ZipFile
 
 import numpy as np
@@ -13,7 +10,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 from src.data.binary_classification import BinarySplits, _partition
-from src.paths import DATA_DIR, project_path
+from src.data.uci_archive import verified_archive
+from src.paths import DATA_DIR
 
 URL = "https://archive.ics.uci.edu/static/public/159/magic+gamma+telescope.zip"
 DIGEST = "252e0a78333c108d0ea54537b61154aa781e95a15675e65ddf9b76993617191d"
@@ -27,19 +25,7 @@ class MagicDataset:
 
     @classmethod
     def load(cls, root: Path = DATA_DIR, *, download: bool = False):
-        path = project_path(root) / "magic-gamma-telescope.zip"
-        if not path.is_file():
-            if not download:
-                raise FileNotFoundError(f"Place the UCI archive at {path} or enable DOWNLOAD")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with TemporaryDirectory(dir=path.parent) as tmp:
-                staged = Path(tmp) / path.name
-                urlretrieve(URL, staged)
-                if sha256(staged.read_bytes()).hexdigest() != DIGEST:
-                    raise ValueError("Unexpected MAGIC archive checksum")
-                staged.replace(path)
-        if sha256(path.read_bytes()).hexdigest() != DIGEST:
-            raise ValueError("Expected the original UCI MAGIC archive")
+        path = verified_archive(root, "magic-gamma-telescope.zip", URL, DIGEST, download=download)
         with ZipFile(path) as archive, archive.open("magic04.data") as source:
             frame = pd.read_csv(source, names=[*COLUMNS, "label"])
         frame.index += 1

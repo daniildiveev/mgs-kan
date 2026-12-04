@@ -31,12 +31,23 @@ def paired_test(predictions, expected_labels, competitor, *, draws=10000, seed=8
     """Average losses across seeds first; resample the same test events on both sides."""
     if competitor not in EXTERNAL:
         raise ValueError("Expected an external comparator selected on validation")
+    return compare_losses(predictions, expected_labels, competitor, probability_column="p_gamma",
+                          block_size=1, comparisons=3, draws=draws, seed=seed)
+
+
+def compare_losses(predictions, expected_labels, competitor, *, block_size, comparisons,
+                   probability_column="p_positive", draws=10000, seed=8675309):
+    """Paired bootstrap over ordered events; block_size=1 gives the IID bootstrap."""
+    if competitor not in (*EXTERNAL, "additive_mgs_kan"):
+        raise ValueError(f"Unknown reference model: {competitor}")
+    if not 1 <= block_size <= len(expected_labels) or comparisons < 1 or draws < 1:
+        raise ValueError("Invalid bootstrap settings")
     frame = predictions.copy()
     labels = frame.row_id.map(expected_labels)
     if (expected_labels.index.has_duplicates or set(frame.row_id) != set(expected_labels.index)
             or not expected_labels.isin([0, 1]).all() or not labels.eq(frame.label).all()):
         raise ValueError("Test row IDs or labels differ from the split manifest")
-    frame["loss"] = event_loss(frame.label, frame.p_gamma)
+    frame["loss"] = event_loss(frame.label, frame[probability_column])
     wide = frame.pivot(index="row_id", columns=["model", "seed"], values="loss").sort_index()
     expected = pd.MultiIndex.from_product([MODELS, SEEDS], names=["model", "seed"])
     if set(wide.columns) != set(expected) or wide.isna().any().any():
@@ -49,13 +60,15 @@ def paired_test(predictions, expected_labels, competitor, *, draws=10000, seed=8
     ratios = np.empty(draws)
     for start in range(0, draws, 64):
         batch = ratios[start:start + 64]
-        ids = rng.integers(len(wide), size=(len(batch), len(wide)))
+        blocks = (len(wide) + block_size - 1) // block_size
+        starts = rng.integers(len(wide) - block_size + 1, size=(len(batch), blocks))
+        ids = (starts[:, :, None] + np.arange(block_size)).reshape(len(batch), -1)[:, :len(wide)]
         batch[:] = target[ids].mean(axis=1) / reference[ids].mean(axis=1)
 
-    tail = 0.05 / (2 * 3)  # Two-sided, Bonferroni for the three proposed datasets.
+    tail = 0.05 / (2 * comparisons)
     low, high = np.quantile(ratios, [tail, 1 - tail])
     return dict(competitor=competitor, test_rows=len(wide), repeats=len(SEEDS),
                 mgs_log_loss=target.mean(), comparator_log_loss=reference.mean(),
                 ratio=ratio, relative_gain_pct=100 * (1 - ratio), lower=low, upper=high,
-                bootstrap_draws=draws, bootstrap_seed=seed, confidence=1 - 2 * tail,
+                block_size=block_size, bootstrap_draws=draws, bootstrap_seed=seed, confidence=1 - 2 * tail,
                 threshold_ratio=0.99, confirmed=bool(high < 0.99))
